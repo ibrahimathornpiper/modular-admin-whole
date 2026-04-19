@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    .loader {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #3b82f6;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-slate-900 text-white flex flex-col transition-all">
+    <div class="h-16 flex items-center px-6 border-b border-slate-800">
+      <img id="sidebar-logo" src="" alt="Logo" class="h-8 max-w-full hidden mr-3 rounded">
+      <span id="sidebar-title" class="font-bold text-lg truncate">Dashboard</span>
+    </div>
+    
+    <div class="px-4 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+      Active Modules
+    </div>
+    
+    <nav id="module-nav" class="flex-1 px-4 space-y-2 overflow-y-auto">
+      <!-- Injected dynamically -->
+      <div class="text-sm text-slate-500 pl-2">Loading modules...</div>
+    </nav>
+    
+    <div class="p-4 border-t border-slate-800">
+      <div class="text-xs text-slate-500">API Proxy Version 1.0.0</div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col h-screen overflow-hidden">
+    <!-- Header -->
+    <header class="h-16 bg-white border-b border-slate-200 flex items-center px-8 shadow-sm">
+      <h2 class="text-xl font-semibold text-slate-800">Overview</h2>
+    </header>
+
+    <!-- Content Area -->
+    <div class="flex-1 overflow-auto p-8">
+      <div class="max-w-4xl mx-auto">
+        
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+          <h3 class="text-lg font-bold text-slate-800 mb-2">Welcome to your Panel</h3>
+          <p class="text-slate-600 mb-6">Your license has been successfully verified. You can now access your activated modules below.</p>
+          
+          <div class="p-4 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-between">
+            <div>
+              <h4 class="font-medium text-slate-800">Core Module Test</h4>
+              <p class="text-sm text-slate-500">Verify connection with the central licensing server.</p>
+            </div>
+            <button id="testCoreBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center">
+              <span>Run Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <div id="resultCard" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h3 id="resultTitle" class="text-lg font-bold mb-4">Test Result</h3>
+          <div id="resultContent" class="bg-slate-900 rounded-lg p-4 overflow-x-auto">
+            <pre id="resultJson" class="text-xs text-emerald-400 font-mono"></pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 text-center transform transition-all">
+      <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+        <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900 mb-2">Access Denied</h3>
+      <p id="alertMessage" class="text-sm text-slate-500 mb-6">Модуль не оплачен</p>
+      <button onclick="document.getElementById('alertModal').classList.add('hidden')" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-slate-900 text-base font-medium text-white hover:bg-slate-800 focus:outline-none sm:text-sm">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Load Initial Config
+    async function init() {
+      try {
+        const [configRes, modulesRes] = await Promise.all([
+          axios.get('/api/local/config'),
+          axios.get('/api/local/my-modules')
+        ]);
+
+        const config = configRes.data;
+        const modules = modulesRes.data;
+
+        // Apply config
+        document.getElementById('sidebar-title').textContent = config.siteName;
+        document.title = `${config.siteName} Dashboard`;
+        
+        if (config.logoPath) {
+          const logoEl = document.getElementById('sidebar-logo');
+          logoEl.src = config.logoPath;
+          logoEl.classList.remove('hidden');
+        }
+
+        // Render sidebar modules
+        const nav = document.getElementById('module-nav');
+        nav.innerHTML = '';
+        
+        if (modules.length === 0) {
+          nav.innerHTML = '<div class="text-sm text-slate-500 pl-2">No active modules</div>';
+        } else {
+          modules.forEach(mod => {
+            nav.innerHTML += `
+              <a href="#" class="flex items-center px-3 py-2.5 bg-slate-800/50 text-blue-400 rounded-lg font-medium text-sm border border-slate-700/50">
+                <span class="mr-3">❖</span>
+                ${mod}
+              </a>
+            `;
+          });
+        }
+
+      } catch (err) {
+        console.error('Initialization failed:', err);
+        // Middleware should handle redirect if setup is incomplete, 
+        // but if it fails here unexpectedly:
+        if (err.response?.status === 401) {
+          window.location.href = '/install.html';
+        }
+      }
+    }
+
+    // Handle Test Core Button
+    document.getElementById('testCoreBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '<div class="loader mr-2"></div> Running...';
+      btn.disabled = true;
+
+      const resultCard = document.getElementById('resultCard');
+      const resultJson = document.getElementById('resultJson');
+      
+      try {
+        const { data } = await axios.post('/api/local/module-core/data');
+        
+        // Success
+        resultCard.classList.remove('hidden');
+        document.getElementById('resultTitle').textContent = 'Success';
+        document.getElementById('resultTitle').className = 'text-lg font-bold mb-4 text-emerald-600';
+        resultJson.className = 'text-xs text-emerald-400 font-mono';
+        resultJson.textContent = JSON.stringify(data, null, 2);
+        
+      } catch (err) {
+        // Error handling
+        if (err.response && err.response.status === 403) {
+          // Show stylish alert for license error
+          document.getElementById('alertMessage').textContent = err.response.data.error || 'Модуль не оплачен';
+          document.getElementById('alertModal').classList.remove('hidden');
+          resultCard.classList.add('hidden');
+        } else {
+          // Show error in result card
+          resultCard.classList.remove('hidden');
+          document.getElementById('resultTitle').textContent = 'Error';
+          document.getElementById('resultTitle').className = 'text-lg font-bold mb-4 text-red-600';
+          resultJson.className = 'text-xs text-red-400 font-mono';
+          resultJson.textContent = JSON.stringify(err.response?.data || err.message, null, 2);
+        }
+      } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+      }
+    });
+
+    // Run init
+    init();
+  </script>
+</body>
+</html>

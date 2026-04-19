@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+keys/
+*.pem
+server/prisma/*.db
+server/prisma/*.db-journal
