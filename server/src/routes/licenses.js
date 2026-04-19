@@ -70,8 +70,8 @@ router.post('/generate-license', authenticateAdmin, async (req, res, next) => {
   }
 });
 
-// GET /api/v1/client-sync/modules
-router.get('/client-sync/modules', verifyClientLicense, (req, res) => {
+// POST /api/v1/client-sync/modules
+router.post('/client-sync/modules', verifyClientLicense, (req, res) => {
   res.json(req.client.activeModules || []);
 });
 

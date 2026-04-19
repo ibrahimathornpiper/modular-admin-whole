@@ -12,7 +12,7 @@ async function syncModules() {
     const centralUrl = process.env.CENTRAL_SERVER_URL || 'http://localhost:4000';
     console.log('[Sync] Synchronizing modules with central server...');
 
-    const response = await axios.get(`${centralUrl}/api/v1/client-sync/modules`, {
+    const response = await axios.post(`${centralUrl}/api/v1/client-sync/modules`, {}, {
       headers: { 'Authorization': `Bearer ${licenseKey}` }
     });
 
